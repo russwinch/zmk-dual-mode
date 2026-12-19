@@ -11,6 +11,9 @@
  *     left half acts on it, the right half ignores it. Then let go of both
  *     halves for ZMK_DUAL_MODE_HANDOFF_PAUSE_S, so the right half joins the
  *     rebooting left half instead of staying on the dongle (SPEC §5.7).
+ *     A dongle serving several keyboards replaces both steps with its own
+ *     (dual_mode/handoff.h): forward to the pressing keyboard's halves
+ *     only, and let go of that keyboard only.
  *   - right half (peripheral, no store): no-op
  */
 
@@ -24,6 +27,7 @@
 #include <drivers/behavior.h>
 #include <zmk/behavior.h>
 
+#include <dual_mode/handoff.h>
 #include <dual_mode/mode.h>
 
 #if !IS_ENABLED(CONFIG_ZMK_DUAL_MODE_STORE) && IS_ENABLED(CONFIG_ZMK_SPLIT) &&                     \
@@ -75,14 +79,23 @@ static void handoff_resume_cb(struct k_work *work) {
 
 static K_WORK_DELAYABLE_DEFINE(handoff_resume_work, handoff_resume_cb);
 
-static void handoff_pause_cb(struct k_work *work) {
-    LOG_INF("&dual_mode: dongle letting go of the halves for %d s",
-            CONFIG_ZMK_DUAL_MODE_HANDOFF_PAUSE_S);
+__weak void dual_mode_let_go(uint8_t from, int seconds) {
+    LOG_INF("&dual_mode: dongle letting go of the halves for %d s", seconds);
     set_central_transports_enabled(false);
-    k_work_reschedule(&handoff_resume_work, K_SECONDS(CONFIG_ZMK_DUAL_MODE_HANDOFF_PAUSE_S));
+    k_work_reschedule(&handoff_resume_work, K_SECONDS(seconds));
+}
+
+static uint8_t handoff_from; /* the slot the press came from */
+
+static void handoff_pause_cb(struct k_work *work) {
+    dual_mode_let_go(handoff_from, CONFIG_ZMK_DUAL_MODE_HANDOFF_PAUSE_S);
 }
 
 static K_WORK_DELAYABLE_DEFINE(handoff_pause_work, handoff_pause_cb);
+#endif
+
+#if defined(DUAL_MODE_FORWARD)
+__weak bool dual_mode_same_board(uint8_t from, uint8_t slot) { return true; }
 #endif
 
 static int on_keymap_binding_pressed(struct zmk_behavior_binding *binding,
@@ -95,11 +108,15 @@ static int on_keymap_binding_pressed(struct zmk_behavior_binding *binding,
     LOG_INF("&dual_mode on the dongle: forwarding %s to %d slot(s)", binding->behavior_dev,
             BLE_PERIPHERAL_COUNT);
     for (uint8_t source = 0; source < BLE_PERIPHERAL_COUNT; source++) {
+        if (!dual_mode_same_board(event.source, source)) {
+            continue; /* another keyboard's half, on a shared dongle */
+        }
         /* Slots without a connected half return an error; nothing to do. */
         int err = zmk_split_central_invoke_behavior(source, binding, event, true);
         LOG_INF("&dual_mode forward to slot %u: %d", source, err);
     }
 #if CONFIG_ZMK_DUAL_MODE_HANDOFF_PAUSE_S > 0
+    handoff_from = event.source;
     k_work_reschedule(&handoff_pause_work, K_MSEC(HANDOFF_SEND_DELAY_MS));
 #endif
 #else

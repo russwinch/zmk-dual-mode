@@ -181,6 +181,8 @@ In GitHub Actions, ZMK's reusable workflow can't run extra steps, so add a job a
 
 After that, `&dual_mode` switches back and forth. When it's pressed in dongle mode, the dongle drops its connections for 15 s (`CONFIG_ZMK_DUAL_MODE_HANDOFF_PAUSE_S`), so the other half joins the rebooted standalone half instead of staying on the dongle.
 
+A dongle that serves more than one keyboard can do both steps its own way: define `dual_mode_same_board()` (which halves get `&dual_mode`) and `dual_mode_let_go()` (which halves the dongle drops, and how) from `include/dual_mode/handoff.h` in your own code. The module's versions are weak, and do what's described above.
+
 Later updates: flash `corne_left_dual.uf2`; the mode and the bonds stay.
 
 **A settings reset works as on any other half:** flash `settings_reset`, then `corne_left_dual.uf2`. `settings_reset` overwrites the stub and the mode page; the next firmware finds the page holding something other than mode records, clears both images' settings and starts standalone, as after `corne_left_dual_init.uf2`. For the same reason, moving from the keyboard's normal single firmware needs no init file: flashing `corne_left_dual.uf2` over it is a first install.
