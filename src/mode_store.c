@@ -68,6 +68,42 @@ int dual_mode_store_read(struct dual_mode_record *rec) {
     return err;
 }
 
+/* The first slot, to tell a log from something else (dual_mode_page_is_foreign). */
+int dual_mode_store_read_first(struct dual_mode_record *rec) {
+    const struct flash_area *fa;
+    int err = flash_area_open(DUAL_MODE_PARTITION_ID, &fa);
+    if (err) {
+        return err;
+    }
+    err = flash_area_read(fa, 0, rec, sizeof(*rec));
+    flash_area_close(fa);
+    return err;
+}
+
+/* Erase the page and start the log again with `mode` in slot 0: for a page
+ * that isn't a log (first install, or another firmware's leftovers), where
+ * the first blank slot could be anywhere. */
+int dual_mode_store_restart(enum dual_mode mode) {
+    const struct flash_area *fa;
+    struct dual_mode_record rec;
+
+    dual_mode_record_encode(mode, &rec);
+    int err = flash_area_open(DUAL_MODE_PARTITION_ID, &fa);
+    if (err) {
+        LOG_ERR("Failed to open mode partition (%d)", err);
+        return err;
+    }
+    err = flash_area_erase(fa, 0, fa->fa_size);
+    if (err == 0) {
+        err = flash_area_write(fa, 0, &rec, sizeof(rec));
+    }
+    if (err) {
+        LOG_ERR("Failed to restart the mode log (%d)", err);
+    }
+    flash_area_close(fa);
+    return err;
+}
+
 enum dual_mode dual_mode_store_get(void) {
     struct dual_mode_record rec;
 

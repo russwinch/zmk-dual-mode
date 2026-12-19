@@ -6,6 +6,16 @@
  * central image (the stub boots it for INIT) erases both roles' settings
  * here, before main() loads settings, then records STANDALONE.
  *
+ * The same happens when the mode page holds something other than mode
+ * records (dual_mode_page_is_foreign): another firmware was flashed over the
+ * switching part, typically ZMK's settings_reset, and then this one. So
+ * settings_reset followed by the update UF2 is a reset too, the same two
+ * steps as on any other half, and moving from a single-image firmware to
+ * dual-mode needs no init flash. The stub boots the central image for such a
+ * page (no valid record means STANDALONE). Cost: a power cut while the log's
+ * first slot is written, after a full page is erased (once every 512
+ * switches), also counts, and clears the pairings.
+ *
  * Runs at POST_KERNEL like ZMK's reset_settings_on_start.c, after the flash
  * driver (FLASH_INIT_PRIORITY) and before any settings use.
  */
@@ -27,9 +37,12 @@ static const uint8_t settings_partitions[] = {
 };
 
 static int dual_mode_first_install(void) {
-    struct dual_mode_record rec;
+    struct dual_mode_record rec, first;
 
-    if (dual_mode_store_read(&rec) || !dual_mode_record_is_init(&rec)) {
+    if (dual_mode_store_read(&rec) || dual_mode_store_read_first(&first)) {
+        return 0;
+    }
+    if (!dual_mode_record_is_init(&rec) && !dual_mode_page_is_foreign(&first)) {
         return 0;
     }
 
@@ -45,8 +58,8 @@ static int dual_mode_first_install(void) {
         }
     }
 
-    /* Clears INIT, so this runs once per init flash. */
-    dual_mode_store_set(DUAL_MODE_STANDALONE);
+    /* Clears INIT (or the leftovers), so this runs once per reset. */
+    dual_mode_store_restart(DUAL_MODE_STANDALONE);
     return 0;
 }
 

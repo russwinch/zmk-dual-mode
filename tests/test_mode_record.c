@@ -129,6 +129,23 @@ int main(void) {
     /* Empty range */
     CHECK(dual_mode_record_used(page, 0) == 0);
 
+    /* A page that isn't a log: another firmware's code over the mode page
+       (settings_reset flashed over the switching part) */
+    {
+        struct dual_mode_record first;
+        memset(&first, 0xFF, sizeof(first));
+        CHECK(!dual_mode_page_is_foreign(&first)); /* blank: no wipe */
+        dual_mode_record_encode(DUAL_MODE_DONGLE, &first);
+        CHECK(!dual_mode_page_is_foreign(&first)); /* a log */
+        first.mode = DUAL_MODE_RECORD_INIT;
+        CHECK(!dual_mode_page_is_foreign(&first)); /* the init file's record */
+        first.magic = 0x20002A48u; /* code: e.g. a vector table's stack pointer */
+        first.mode = 0x000271C5u;  /* and reset vector */
+        CHECK(dual_mode_page_is_foreign(&first));
+        memset(&first, 0x00, sizeof(first));
+        CHECK(dual_mode_page_is_foreign(&first));
+    }
+
     if (failures) {
         printf("%d check(s) failed\n", failures);
         return 1;

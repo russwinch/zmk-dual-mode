@@ -41,6 +41,10 @@ bool dual_mode_record_is_blank(const struct dual_mode_record *rec) {
  * A slot left half written by a power cut isn't blank: it counts as used and
  * decodes as STANDALONE, like any other unreadable record.
  */
+bool dual_mode_page_is_foreign(const struct dual_mode_record *first) {
+    return !dual_mode_record_is_blank(first) && first->magic != DUAL_MODE_MAGIC;
+}
+
 size_t dual_mode_record_used(const struct dual_mode_record *slots, size_t n) {
     size_t i = 0;
 

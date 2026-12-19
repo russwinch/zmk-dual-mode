@@ -183,7 +183,7 @@ After that, `&dual_mode` switches back and forth. When it's pressed in dongle mo
 
 Later updates: flash `corne_left_dual.uf2`; the mode and the bonds stay.
 
-**Never flash `settings_reset` to the switching part.** It overwrites the stub and clears only one of the two images' settings. Use `corne_left_dual_init.uf2` instead.
+**A settings reset works as on any other half:** flash `settings_reset`, then `corne_left_dual.uf2`. `settings_reset` overwrites the stub and the mode page; the next firmware finds the page holding something other than mode records, clears both images' settings and starts standalone, as after `corne_left_dual_init.uf2`. For the same reason, moving from the keyboard's normal single firmware needs no init file: flashing `corne_left_dual.uf2` over it is a first install.
 
 ## Power-on override
 
@@ -194,7 +194,7 @@ Hold the override key while powering on the switching part (or within 2 s of it)
 | Problem | Fix |
 | --- | --- |
 | Stuck in dongle mode with no dongle | power-on override |
-| Bad pairing on the switching part | flash `<name>_init.uf2` and pair again |
+| Bad pairing on the switching part | flash `settings_reset`, then `<name>.uf2` (or just `<name>_init.uf2`), and pair again |
 | Bad pairing on the other half or the dongle | flash `settings_reset` to it and pair again |
 | Saved mode lost or corrupted | nothing: the stub then starts standalone |
 | Firmware doesn't start | double-tap reset always reaches the bootloader; flash `<name>_init.uf2` |

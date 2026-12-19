@@ -59,6 +59,11 @@ bool dual_mode_record_is_init(const struct dual_mode_record *rec);
 
 /* True for an erased slot (all 0xFF), which a new record can be written to. */
 bool dual_mode_record_is_blank(const struct dual_mode_record *rec);
+/* The mode page holds something other than mode records: its first slot is
+ * neither blank nor a record. That is what another firmware leaves there
+ * when it is flashed over the switching part (settings_reset, or a single
+ * image), since the page sits just above the app start. */
+bool dual_mode_page_is_foreign(const struct dual_mode_record *first);
 
 /*
  * Used slots at the start of slots[0..n): the index of the first blank slot,
@@ -82,3 +87,5 @@ int dual_mode_store_set(enum dual_mode mode);
 
 /* Current (last used) record; all 0xFF if the page is blank. 0 or negative errno. */
 int dual_mode_store_read(struct dual_mode_record *rec);
+int dual_mode_store_read_first(struct dual_mode_record *rec);
+int dual_mode_store_restart(enum dual_mode mode);
